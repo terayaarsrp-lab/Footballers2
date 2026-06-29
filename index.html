@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>⚽ Penalty Shootout</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap');
+
+  :root {
+    --grass-dark: #2d5a1b;
+    --grass-mid: #3a7a22;
+    --grass-light: #4a9e2e;
+    --sky-top: #1a4a6e;
+    --sky-mid: #2d7ab5;
+    --sky-low: #5ba8d4;
+    --earth: #8b5e3c;
+    --white: #f5f5f0;
+    --gold: #f5c842;
+    --red: #e63946;
+    --net: rgba(255,255,255,0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-low) 70%, #a8d5a2 85%, var(--grass-mid) 100%);
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  /* ── CLOUDS ── */
+  .cloud { position: absolute; background: rgba(255,255,255,0.7); border-radius: 50px; }
+  .c1 { width:120px;height:35px;top:8%;left:5%;animation:drift 20s linear infinite; }
+  .c1::before { content:'';position:absolute;width:70px;height:55px;background:rgba(255,255,255,0.7);border-radius:50%;top:-28px;left:18px; }
+  .c1::after { content:'';position:absolute;width:50px;height:40px;background:rgba(255,255,255,0.65);border-radius:50%;top:-20px;left:55px; }
+  .c2 { width:90px;height:25px;top:12%;right:10%;animation:drift 26s linear infinite reverse; }
+  .c2::before { content:'';position:absolute;width:50px;height:40px;background:rgba(255,255,255,0.65);border-radius:50%;top:-22px;left:12px; }
+  .c3 { width:70px;height:22px;top:6%;left:40%;animation:drift 18s linear infinite 5s; }
+  @keyframes drift { from{transform:translateX(-20px)} to{transform:translateX(20px)} }
+
+  /* ── BIRDS ── */
+  .birds { position:absolute;top:14%;left:20%;animation:flyby 30s linear infinite; }
+  .bird { display:inline-block;width:18px;height:5px;border-top:2px solid rgba(255,255,255,0.6);border-radius:50% 50% 0 0;margin:0 4px;animation:flap 0.5s ease-in-out infinite alternate; }
+  .bird:nth-child(2){animation-delay:0.15s;margin-top:6px;}
+  .bird:nth-child(3){animation-delay:0.3s;}
+  @keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-0.5)}}
+  @keyframes flyby{from{left:-100px}to{left:110%}}
+
+  /* ── HUD ── */
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 500px;
+    padding: 10px 16px;
+    z-index: 10;
+  }
+
+  .hud-box {
+    background: rgba(0,0,0,0.4);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 6px 14px;
+    text-align: center;
+    color: var(--white);
+  }
+  .hud-label { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.7; }
+  .hud-value { font-family: 'Bebas Neue', sans-serif; font-size: 26px; line-height: 1; }
+  .hud-value.gold { color: var(--gold); }
+  .hud-value.red { color: var(--red); }
+
+  .miss-dots { display:flex; gap:5px; margin-top:4px; justify-content:center; }
+  .dot { width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.4); transition:background 0.3s; }
+  .dot.active { background: var(--red); box-shadow:0 0 6px var(--red); }
+
+  /* ── ARENA ── */
+  #arena {
+    flex: 1;
+    width: 100%;
+    max-width: 500px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── GOAL POST ── */
+  #goal {
+    width: 82%;
+    max-width: 360px;
+    position: relative;
+    margin-top: 8px;
+  }
+  .goal-frame {
+    width: 100%;
+    padding-top: 42%;
+    position: relative;
+    border: 4px solid var(--white);
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.3), inset 0 0 20px rgba(0,0,0,0.2);
+  }
+  .net-h, .net-v {
+    position: absolute; top:0; left:0; right:0; bottom:0;
+    background-size: 16px 14px;
+    pointer-events:none;
+  }
+  .net-h { background-image: repeating-linear-gradient(0deg, var(--net) 0, var(--net) 1px, transparent 1px, transparent 14px); }
+  .net-v { background-image: repeating-linear-gradient(90deg, var(--net) 0, var(--net) 1px, transparent 1px, transparent 16px); }
+
+  /* goal zones */
+  #goal-zones {
+    position:absolute; top:0; left:0; right:0; bottom:0;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 2px;
+    padding: 3px;
+  }
+  .zone {
+    border-radius: 3px;
+    background: rgba(255,255,255,0.04);
+    transition: background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── GRASS GROUND ── */
+  #ground {
+    width: 100%;
+    height: 22px;
+    background: linear-gradient(180deg, var(--grass-light) 0%, var(--grass-dark) 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  #ground::before {
+    content:'';
+    position:absolute;
+    top:0;left:0;right:0;bottom:0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 30px, transparent 30px, transparent 60px);
+  }
+
+  /* penalty spot and line */
+  #penalty-area {
+    width: 82%;
+    max-width: 360px;
+    height: 50px;
+    background: linear-gradient(180deg, var(--grass-mid) 0%, var(--grass-dark) 100%);
+    position: relative;
+    border-left: 2px solid rgba(255,255,255,0.3);
+    border-right: 2px solid rgba(255,255,255,0.3);
+    border-bottom: 2px solid rgba(255,255,255,0.3);
+  }
+  .penalty-line {
+    position:absolute;
+    bottom: 10px;
+    left: 50%; transform: translateX(-50%);
+    width: 12px;height: 12px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(255,255,255,0.4);
+  }
+
+  /* ── GOALKEEPER ── */
+  #goalkeeper {
+    position: absolute;
+    bottom: 2px;
+    transition: left 0.25s cubic-bezier(0.34,1.56,0.64,1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 5;
+    transform: translateX(-50%);
+  }
+  .gk-body {
+    width: 28px; height: 36px;
+    background: linear-gradient(180deg, #e74c3c 0%, #c0392b 100%);
+    border-radius: 5px 5px 3px 3px;
+    position: relative;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .gk-body::before { /* arms */
+    content:'';
+    position:absolute;
+    top:6px;
+    width:10px;height:22px;
+    background:#e74c3c;
+    border-radius:3px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.3);
+  }
+  .gk-left-arm { left:-9px; transform:rotate(-10deg); transform-origin: top right; }
+  .gk-right-arm { right:-9px; transform:rotate(10deg); transform-origin: top left; }
+  .gk-head {
+    width: 22px; height: 22px;
+    background: #f5cba7;
+    border-radius: 50%;
+    margin-bottom: 1px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    position: relative;
+  }
+  .gk-head::before { /* hair */
+    content:'';
+    position:absolute;
+    top:0;left:2px;right:2px;height:9px;
+    background:#4a3728;
+    border-radius:50% 50% 20% 20%;
+  }
+  .gk-gloves {
+    position:absolute;
+    bottom:-8px;
+    display:flex;
+    gap:34px;
+  }
+  .glove {
+    width:11px;height:9px;
+    background:#f39c12;
+    border-radius:3px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.3);
+  }
+  .gk-legs {
+    display:flex;
+    gap:4px;
+    margin-top:1px;
+  }
+  .gk-leg {
+    width:11px;height:14px;
+    background:#2c3e50;
+    border-radius:2px;
+    position:relative;
+  }
+  .gk-leg::after {
+    content:'';
+    position:absolute;
+    bottom:-4px;left:0;right:0;height:5px;
+    background:#2980b9;
+    border-radius:0 0 2px 2px;
+  }
+
+  /* ── FOOTBALLER ── */
+  #footballer-area {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 4px;
+    position: relative;
+  }
+
+  #footballer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 5;
+    transition: transform 0.3s ease;
+  }
+  .ft-body {
+    width: 28px;height:36px;
+    background: linear-gradient(180deg, #27ae60 0%, #1e8449 100%);
+    border-radius:5px 5px 3px 3px;
+    position:relative;
+    box-shadow:0 2px 6px rgba(0,0,0,0.4);
+  }
+  .ft-body::before {
+    content:'2';
+    position:absolute;
+    top:8px;left:0;right:0;
+    text-align:center;
+    font-size:10px;
+    font-weight:700;
+    color:rgba(255,255,255,0.8);
+  }
+  .ft-head {
+    width:22px;height:22px;
+    background:#f5cba7;
+    border-radius:50%;
+    margin-bottom:1px;
+    box-shadow:0 2px 4px rgba(0,0,0,0.3);
+    position:relative;
+  }
+  .ft-head::before {
+    content:'';
+    position:absolute;
+    top:0;left:2px;right:2px;height:9px;
+    background:#2c1810;
+    border-radius:50% 50% 20% 20%;
+  }
+  .ft-legs { display:flex;gap:4px;margin-top:1px; }
+  .ft-leg {
+    width:11px;height:14px;
+    background:#2c3e50;
+    border-radius:2px;
+    position:relative;
+  }
+  .ft-leg::after {
+    content:'';
+    position:absolute;
+    bottom:-4px;left:0;right:0;height:5px;
+    background:#e74c3c;
+    border-radius:0 0 2px 2px;
+  }
+  .ft-leg.kicking { animation: kick 0.3s ease forwards; }
+  @keyframes kick { 0%{transform:rotate(0)} 50%{transform:rotate(-40deg) translateY(-5px)} 100%{transform:rotate(10deg)} }
+
+  /* ── BALL ── */
+  #ball {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff 0%, #ddd 40%, #bbb 100%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset -2px -2px 4px rgba(0,0,0,0.2);
+    pointer-events: none;
+    z-index: 20;
+    display: none;
+    overflow: hidden;
+  }
+  #ball::before {
+    content:'';
+    position:absolute;
+    top:30%;left:20%;
+    width:40%;height:30%;
+    background:rgba(0,0,0,0.7);
+    border-radius:50%;
+    transform:rotate(-30deg);
+  }
+  #ball::after {
+    content:'';
+    position:absolute;
+    top:10%;left:55%;
+    width:28%;height:25%;
+    background:rgba(0,0,0,0.6);
+    border-radius:50%;
+    transform:rotate(20deg);
+  }
+
+  /* ── AIM INDICATOR ── */
+  #aim-indicator {
+    position:absolute;
+    bottom:0;
+    width:2px;
+    background:linear-gradient(transparent, rgba(255,255,0,0.6));
+    height:50px;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 0.2s;
+    z-index:15;
+  }
+  #aim-dot {
+    position:absolute;
+    bottom:0;
+    width:14px;height:14px;
+    border:2px solid rgba(255,255,0,0.7);
+    border-radius:50%;
+    transform:translateX(-6px);
+    pointer-events:none;
+    z-index:15;
+    opacity:0;
+    transition:opacity 0.2s;
+  }
+
+  /* ── SWIPE ZONE ── */
+  #swipe-zone {
+    width:100%;
+    flex:1;
+    position:relative;
+    cursor: crosshair;
+    background: linear-gradient(180deg, var(--grass-dark) 0%, #1a3a0e 100%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  #swipe-zone::before {
+    content:'';
+    position:absolute;
+    top:0;left:0;right:0;bottom:0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0, rgba(255,255,255,0.04) 2px, transparent 2px, transparent 28px),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 20px);
+  }
+  /* center stripe */
+  #swipe-zone::after {
+    content:'';
+    position:absolute;
+    left:50%;transform:translateX(-50%);
+    top:0;bottom:0;width:2px;
+    background:rgba(255,255,255,0.08);
+  }
+
+  .swipe-hint {
+    position:absolute;
+    bottom:20px;
+    font-size:12px;
+    color:rgba(255,255,255,0.5);
+    text-align:center;
+    pointer-events:none;
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:0.5}50%{opacity:1}}
+
+  /* ── POWER BAR ── */
+  #power-container {
+    position:absolute;
+    right:12px;
+    top:50%;transform:translateY(-50%);
+    width:18px;
+    height:100px;
+    background:rgba(0,0,0,0.4);
+    border-radius:9px;
+    border:1px solid rgba(255,255,255,0.2);
+    overflow:hidden;
+  }
+  #power-fill {
+    position:absolute;
+    bottom:0;left:0;right:0;
+    height:0%;
+    background:linear-gradient(180deg, #e74c3c 0%, #f39c12 50%, #27ae60 100%);
+    border-radius:0 0 8px 8px;
+    transition:height 0.05s;
+  }
+  .power-label {
+    position:absolute;
+    right:36px;
+    top:50%;transform:translateY(-50%);
+    font-size:9px;
+    color:rgba(255,255,255,0.5);
+    text-transform:uppercase;
+    letter-spacing:1px;
+    writing-mode:vertical-rl;
+  }
+
+  /* ── FLASH OVERLAYS ── */
+  #goal-flash {
+    position:fixed;top:0;left:0;right:0;bottom:0;
+    pointer-events:none;
+    z-index:100;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+  }
+  .goal-text {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(60px,18vw,120px);
+    color:var(--gold);
+    text-shadow:0 0 40px rgba(245,200,66,0.8), 4px 4px 0 rgba(0,0,0,0.5);
+    animation:goalPop 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    line-height:1;
+  }
+  .sub-text {
+    font-size:18px;
+    color:rgba(255,255,255,0.9);
+    margin-top:8px;
+    font-weight:600;
+    letter-spacing:3px;
+    text-transform:uppercase;
+  }
+  @keyframes goalPop{from{transform:scale(0) rotate(-15deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+
+  #miss-flash {
+    position:fixed;top:0;left:0;right:0;bottom:0;
+    background:rgba(230,57,70,0.25);
+    pointer-events:none;
+    z-index:99;
+    display:none;
+    align-items:center;
+    justify-content:center;
+  }
+  .miss-text {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(50px,15vw,90px);
+    color:var(--red);
+    text-shadow:4px 4px 0 rgba(0,0,0,0.4);
+    animation:shake 0.4s ease both;
+  }
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-12px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(8px)}}
+
+  /* ── GAME OVER ── */
+  #game-over {
+    position:fixed;top:0;left:0;right:0;bottom:0;
+    background:rgba(0,0,0,0.75);
+    backdrop-filter:blur(10px);
+    z-index:200;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:16px;
+  }
+  #game-over h1 {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(50px,16vw,100px);
+    color:var(--red);
+    text-shadow:0 0 30px rgba(230,57,70,0.5);
+    text-align:center;
+  }
+  #game-over .final-score {
+    font-size:20px;
+    color:var(--white);
+    opacity:0.8;
+    letter-spacing:2px;
+  }
+  #game-over .big-score {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:70px;
+    color:var(--gold);
+    line-height:1;
+  }
+  #restart-btn {
+    margin-top:12px;
+    padding:14px 40px;
+    font-size:16px;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    background:linear-gradient(135deg, #27ae60, #1e8449);
+    color:white;
+    border:none;
+    border-radius:50px;
+    cursor:pointer;
+    box-shadow:0 4px 20px rgba(39,174,96,0.5);
+    transition:transform 0.2s, box-shadow 0.2s;
+  }
+  #restart-btn:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(39,174,96,0.6); }
+
+  /* ── START SCREEN ── */
+  #start-screen {
+    position:fixed;top:0;left:0;right:0;bottom:0;
+    background:rgba(0,0,0,0.7);
+    backdrop-filter:blur(12px);
+    z-index:200;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:12px;
+  }
+  #start-screen h1 {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(45px,14vw,90px);
+    color:var(--white);
+    text-align:center;
+    line-height:1;
+  }
+  #start-screen h1 span { color:var(--gold); }
+  #start-screen p {
+    color:rgba(255,255,255,0.65);
+    font-size:14px;
+    text-align:center;
+    max-width:280px;
+    line-height:1.6;
+  }
+  #start-btn {
+    margin-top:16px;
+    padding:16px 50px;
+    font-size:18px;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    background:linear-gradient(135deg, #f5c842, #e09b10);
+    color:#1a1a1a;
+    border:none;
+    border-radius:50px;
+    cursor:pointer;
+    box-shadow:0 4px 24px rgba(245,200,66,0.5);
+    transition:transform 0.2s, box-shadow 0.2s;
+  }
+  #start-btn:hover { transform:scale(1.05); }
+
+  /* ── PARTICLES ── */
+  .particle {
+    position:fixed;
+    border-radius:50%;
+    pointer-events:none;
+    z-index:101;
+    animation:particleFly 0.8s ease-out both;
+  }
+  @keyframes particleFly {
+    from { transform:translate(0,0) scale(1); opacity:1; }
+    to { transform:translate(var(--tx),var(--ty)) scale(0); opacity:0; }
+  }
+
+  /* ── LEVEL BADGE ── */
+  #level-badge {
+    position:fixed;
+    top:50%;left:50%;
+    transform:translate(-50%,-50%) scale(0);
+    z-index:150;
+    background:linear-gradient(135deg, var(--sky-mid), var(--sky-top));
+    border:2px solid rgba(255,255,255,0.3);
+    border-radius:20px;
+    padding:20px 36px;
+    text-align:center;
+    pointer-events:none;
+    transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+    opacity:0;
+  }
+  #level-badge.show { transform:translate(-50%,-50%) scale(1); opacity:1; }
+  #level-badge h2 { font-family:'Bebas Neue',sans-serif; font-size:40px; color:var(--gold); }
+  #level-badge p { font-size:13px; color:rgba(255,255,255,0.8); margin-top:4px; }
+
+  /* timer ring */
+  #timer-ring { position:relative; width:54px; height:54px; }
+  #timer-svg { position:absolute;top:0;left:0;transform:rotate(-90deg); }
+  #timer-circle {
+    fill:none; stroke:rgba(255,255,255,0.15); stroke-width:4;
+  }
+  #timer-progress {
+    fill:none; stroke:var(--gold); stroke-width:4;
+    stroke-linecap:round;
+    stroke-dasharray:138;
+    stroke-dashoffset:0;
+    transition:stroke-dashoffset 0.1s linear, stroke 0.5s;
+  }
+  #timer-text {
+    position:absolute;
+    inset:0;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Bebas Neue',sans-serif;
+    font-size:22px;
+    color:var(--white);
+  }
+
+  /* ── saved animation ── */
+  #saved-text {
+    position:absolute;
+    left:50%;top:50%;
+    transform:translate(-50%,-50%);
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(24px,8vw,48px);
+    color:#27c2d6;
+    text-shadow:0 0 20px rgba(39,194,214,0.7);
+    opacity:0;
+    pointer-events:none;
+    z-index:30;
+  }
+</style>
+</head>
+<body>
+
+<!-- CLOUDS & BIRDS -->
+<div class="cloud c1"></div>
+<div class="cloud c2"></div>
+<div class="cloud c3"></div>
+<div class="birds">
+  <span class="bird"></span><span class="bird"></span><span class="bird"></span>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-label">Score</div>
+    <div class="hud-value gold" id="score-display">0</div>
+  </div>
+
+  <div id="timer-ring">
+    <svg id="timer-svg" width="54" height="54">
+      <circle id="timer-circle" cx="27" cy="27" r="22"/>
+      <circle id="timer-progress" cx="27" cy="27" r="22"/>
+    </svg>
+    <div id="timer-text">60</div>
+  </div>
+
+  <div class="hud-box">
+    <div class="hud-label">Misses</div>
+    <div class="miss-dots" id="miss-dots">
+      <div class="dot" id="d0"></div>
+      <div class="dot" id="d1"></div>
+      <div class="dot" id="d2"></div>
+      <div class="dot" id="d3"></div>
+    </div>
+    <div class="hud-label" style="margin-top:3px">Lv <span id="level-num">1</span></div>
+  </div>
+</div>
+
+<!-- ARENA -->
+<div id="arena">
+
+  <!-- GOAL -->
+  <div id="goal">
+    <div class="goal-frame">
+      <div class="net-h"></div>
+      <div class="net-v"></div>
+      <div id="goal-zones">
+        <div class="zone" id="z0"></div>
+        <div class="zone" id="z1"></div>
+        <div class="zone" id="z2"></div>
+        <div class="zone" id="z3"></div>
+        <div class="zone" id="z4"></div>
+        <div class="zone" id="z5"></div>
+      </div>
+      <!-- goalkeeper lives inside goal -->
+      <div id="goalkeeper">
+        <div class="gk-head"></div>
+        <div class="gk-body">
+          <div class="gk-left-arm"></div>
+          <div class="gk-right-arm"></div>
+        </div>
+        <div class="gk-gloves">
+          <div class="glove"></div>
+          <div class="glove"></div>
+        </div>
+        <div class="gk-legs">
+          <div class="gk-leg"></div>
+          <div class="gk-leg"></div>
+        </div>
+      </div>
+      <div id="saved-text">SAVED!</div>
+    </div>
+  </div>
+
+  <!-- GROUND -->
+  <div id="ground"></div>
+  <div id="penalty-area">
+    <div class="penalty-line"></div>
+  </div>
+
+  <!-- FOOTBALLER + SWIPE ZONE -->
+  <div id="footballer-area">
+    <div id="footballer">
+      <div class="ft-head"></div>
+      <div class="ft-body"></div>
+      <div class="ft-legs">
+        <div class="ft-leg" id="left-leg"></div>
+        <div class="ft-leg" id="right-leg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="swipe-zone">
+    <div id="aim-indicator"></div>
+    <div id="aim-dot"></div>
+    <div id="power-container">
+      <div id="power-fill"></div>
+    </div>
+    <div class="power-label">Power</div>
+    <div class="swipe-hint" id="swipe-hint">⬆ Swipe up to shoot</div>
+  </div>
+</div>
+
+<!-- BALL (absolute positioned to body) -->
+<div id="ball"></div>
+
+<!-- FLASH OVERLAYS -->
+<div id="goal-flash" style="display:none;align-items:center;justify-content:center;flex-direction:column;">
+  <div class="goal-text" id="goal-text">GOAL!</div>
+  <div class="sub-text" id="goal-sub">+10 Points</div>
+</div>
+<div id="miss-flash" style="display:none;align-items:center;justify-content:center;">
+  <div class="miss-text">MISS!</div>
+</div>
+
+<!-- LEVEL BADGE -->
+<div id="level-badge">
+  <h2 id="badge-level">LEVEL 2</h2>
+  <p id="badge-desc">Goalkeeper is faster!</p>
+</div>
+
+<!-- GAME OVER -->
+<div id="game-over" style="display:none;align-items:center;justify-content:center;flex-direction:column;">
+  <h1>Game Over</h1>
+  <div class="final-score">Final Score</div>
+  <div class="big-score" id="final-score-display">0</div>
+  <button id="restart-btn" onclick="startGame()">🔄 Play Again</button>
+</div>
+
+<!-- START SCREEN -->
+<div id="start-screen">
+  <h1>Penalty<br><span>Shootout</span></h1>
+  <p>Swipe up to shoot. Aim carefully — 4 misses and it's game over!</p>
+  <button id="start-btn" onclick="startGame()">⚽ Kick Off!</button>
+</div>
+
+<script>
+// ── STATE ──
+let score = 0;
+let misses = 0;
+let level = 1;
+let timeLeft = 60;
+let gameActive = false;
+let timerInterval = null;
+let gkInterval = null;
+let shooting = false;
+let touchStartX, touchStartY, touchStartTime;
+let gkDir = 1;
+let gkReactionTime = 500; // ms
+const MAX_MISSES = 4;
+const TOTAL_TIME = 60;
+const CIRCUMFERENCE = 2 * Math.PI * 22; // ~138
+
+// ── DOM ──
+const scoreDisplay = document.getElementById('score-display');
+const timerText = document.getElementById('timer-text');
+const timerProgress = document.getElementById('timer-progress');
+const levelNum = document.getElementById('level-num');
+const goalkeeper = document.getElementById('goalkeeper');
+const ball = document.getElementById('ball');
+const swipeZone = document.getElementById('swipe-zone');
+const aimIndicator = document.getElementById('aim-indicator');
+const aimDot = document.getElementById('aim-dot');
+const powerFill = document.getElementById('power-fill');
+const swipeHint = document.getElementById('swipe-hint');
+const savedText = document.getElementById('saved-text');
+const goalFrame = document.querySelector('.goal-frame');
+
+// ── GK PATROL ──
+function startGKPatrol() {
+  if (gkInterval) clearInterval(gkInterval);
+  const goalEl = document.getElementById('goal');
+  const gkW = 28;
+  const minLeft = gkW / 2 + 4;
+  const maxLeft = goalEl.offsetWidth - gkW / 2 - 4;
+  let pos = goalEl.offsetWidth / 2;
+
+  gkInterval = setInterval(() => {
+    if (!gameActive || shooting) return;
+    const speed = 2 + (level - 1) * 0.8;
+    pos += gkDir * speed;
+    if (pos >= maxLeft) { pos = maxLeft; gkDir = -1; }
+    if (pos <= minLeft) { pos = minLeft; gkDir = 1; }
+    goalkeeper.style.left = pos + 'px';
+  }, 30);
+}
+
+// ── TIMER ──
+function startTimer() {
+  timeLeft = TOTAL_TIME;
+  updateTimer();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+}
+
+function updateTimer() {
+  timerText.textContent = timeLeft;
+  const pct = timeLeft / TOTAL_TIME;
+  timerProgress.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+  timerProgress.style.stroke = pct > 0.5 ? 'var(--gold)' : pct > 0.25 ? '#f39c12' : '#e74c3c';
+}
+
+// ── MISS DOTS ──
+function updateMissDots() {
+  for (let i = 0; i < MAX_MISSES; i++) {
+    document.getElementById('d' + i).classList.toggle('active', i < misses);
+  }
+}
+
+// ── SCORE ──
+function addScore(pts) {
+  score += pts;
+  scoreDisplay.textContent = score;
+  scoreDisplay.style.transform = 'scale(1.3)';
+  setTimeout(() => scoreDisplay.style.transform = '', 200);
+}
+
+// ── LEVEL ──
+function checkLevel() {
+  const newLevel = Math.floor(score / 30) + 1;
+  if (newLevel > level) {
+    level = newLevel;
+    gkReactionTime = Math.max(150, 500 - (level - 1) * 60);
+    levelNum.textContent = level;
+    showLevelBadge(level);
+  }
+}
+
+function showLevelBadge(lv) {
+  const badge = document.getElementById('level-badge');
+  const descs = ['', 'Go easy', 'Keeper is faster!', 'Sharp reflexes!', 'Lightning keeper!', 'Impossible mode!'];
+  document.getElementById('badge-level').textContent = 'LEVEL ' + lv;
+  document.getElementById('badge-desc').textContent = descs[Math.min(lv, descs.length-1)];
+  badge.classList.add('show');
+  setTimeout(() => badge.classList.remove('show'), 1800);
+}
+
+// ── AIMING ──
+let isDragging = false;
+let currentAimX = 0;
+let powerPct = 0;
+
+swipeZone.addEventListener('touchstart', onTouchStart, {passive:false});
+swipeZone.addEventListener('touchmove', onTouchMove, {passive:false});
+swipeZone.addEventListener('touchend', onTouchEnd, {passive:false});
+swipeZone.addEventListener('mousedown', onMouseDown);
+document.addEventListener('mousemove', onMouseMove);
+document.addEventListener('mouseup', onMouseUp);
+
+function onTouchStart(e) {
+  e.preventDefault();
+  if (!gameActive || shooting) return;
+  const t = e.touches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+  touchStartTime = Date.now();
+  isDragging = true;
+  showAim(t.clientX);
+}
+function onMouseDown(e) {
+  if (!gameActive || shooting) return;
+  touchStartX = e.clientX;
+  touchStartY = e.clientY;
+  touchStartTime = Date.now();
+  isDragging = true;
+  showAim(e.clientX);
+}
+function onTouchMove(e) {
+  e.preventDefault();
+  if (!isDragging) return;
+  const t = e.touches[0];
+  updateAim(t.clientX, t.clientY);
+}
+function onMouseMove(e) {
+  if (!isDragging) return;
+  updateAim(e.clientX, e.clientY);
+}
+function onTouchEnd(e) {
+  e.preventDefault();
+  if (!isDragging) return;
+  isDragging = false;
+  const t = e.changedTouches[0];
+  shoot(t.clientX, t.clientY);
+}
+function onMouseUp(e) {
+  if (!isDragging) return;
+  isDragging = false;
+  shoot(e.clientX, e.clientY);
+}
+
+function showAim(x) {
+  const rect = swipeZone.getBoundingClientRect();
+  currentAimX = x - rect.left;
+  aimIndicator.style.left = currentAimX + 'px';
+  aimDot.style.left = (currentAimX - 7) + 'px';
+  aimIndicator.style.opacity = '1';
+  aimDot.style.opacity = '1';
+  swipeHint.style.opacity = '0';
+}
+
+function updateAim(x, y) {
+  const rect = swipeZone.getBoundingClientRect();
+  currentAimX = x - rect.left;
+  aimIndicator.style.left = currentAimX + 'px';
+  aimDot.style.left = (currentAimX - 7) + 'px';
+  const dy = touchStartY - y;
+  powerPct = Math.min(100, Math.max(0, (dy / 120) * 100));
+  powerFill.style.height = powerPct + '%';
+}
+
+function hideAim() {
+  aimIndicator.style.opacity = '0';
+  aimDot.style.opacity = '0';
+  powerFill.style.height = '0%';
+}
+
+// ── SHOOT ──
+function shoot(endX, endY) {
+  if (!gameActive || shooting) return;
+  const dy = touchStartY - endY;
+  if (dy < 15) { hideAim(); return; } // not a real swipe
+
+  shooting = true;
+  hideAim();
+
+  // Kicking animation
+  document.getElementById('right-leg').classList.add('kicking');
+  setTimeout(() => document.getElementById('right-leg').classList.remove('kicking'), 350);
+
+  // Determine target zone in goal
+  const goalEl = document.getElementById('goal');
+  const goalRect = goalEl.getBoundingClientRect();
+  const swipeRect = swipeZone.getBoundingClientRect();
+  const aimXRelGoal = Math.min(Math.max(currentAimX / swipeRect.width, 0.05), 0.95);
+
+  // Shot accuracy: slight randomness based on power
+  const scatter = (100 - powerPct) / 100 * 0.12;
+  const targetXPct = Math.min(0.95, Math.max(0.05, aimXRelGoal + (Math.random() - 0.5) * scatter));
+  const targetYPct = powerPct > 60 ? 0.2 : 0.6; // top or bottom
+  const topVariance = 0.15 + Math.random() * 0.5;
+  const finalTargetY = powerPct > 55 ? topVariance : 0.5 + Math.random() * 0.4;
+
+  // Animate ball
+  animateBall(targetXPct, finalTargetY, goalRect, powerPct);
+}
+
+function animateBall(targetXPct, targetYPct, goalRect, power) {
+  // Ball start position: from footballer (bottom-center of screen)
+  const ftArea = document.getElementById('footballer-area');
+  const ftRect = ftArea.getBoundingClientRect();
+  const startX = ftRect.left + ftRect.width / 2;
+  const startY = ftRect.top;
+
+  const endX = goalRect.left + goalRect.width * targetXPct;
+  const endY = goalRect.top + goalRect.height * targetYPct;
+
+  ball.style.display = 'block';
+  ball.style.left = (startX - 11) + 'px';
+  ball.style.top = (startY - 11) + 'px';
+  ball.style.width = '22px';
+  ball.style.height = '22px';
+
+  const duration = Math.max(350, 700 - power * 3);
+  const startTime = performance.now();
+
+  function frame(now) {
+    const t = Math.min((now - startTime) / duration, 1);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    // arc
+    const arcH = -(goalRect.top - startY) * 0.3;
+    const cx = startX + (endX - startX) * ease;
+    const cy = startY + (endY - startY) * ease + Math.sin(t * Math.PI) * arcH;
+    // scale: ball grows as it approaches
+    const scale = 0.5 + ease * 0.7;
+    ball.style.left = (cx - 11) + 'px';
+    ball.style.top = (cy - 11) + 'px';
+    ball.style.transform = `scale(${scale}) rotate(${t * 360 * 2}deg)`;
+
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      resolveShotResult(targetXPct, targetYPct, endX, endY, goalRect);
+    }
+  }
+  requestAnimationFrame(frame);
+
+  // GK reaction after delay
+  setTimeout(() => {
+    if (!gameActive) return;
+    moveGKToIntercept(targetXPct, goalRect);
+  }, Math.max(50, gkReactionTime - (level - 1) * 30));
+}
+
+function moveGKToIntercept(targetXPct, goalRect) {
+  // GK moves toward the shot X
+  const gkCurrentLeft = parseInt(goalkeeper.style.left) || goalRect.width / 2;
+  const targetLeft = goalRect.width * targetXPct;
+  // Imperfect: higher levels = more accurate
+  const accuracy = 0.5 + (level - 1) * 0.12;
+  const interceptX = gkCurrentLeft + (targetLeft - gkCurrentLeft) * Math.min(1, accuracy);
+  goalkeeper.style.transition = 'left 0.25s cubic-bezier(0.34,1.56,0.64,1)';
+  goalkeeper.style.left = interceptX + 'px';
+}
+
+function resolveShotResult(targetXPct, targetYPct, ballX, ballY, goalRect) {
+  // Check if GK saved it
+  const gkLeft = parseInt(goalkeeper.style.left) || goalRect.width / 2;
+  const gkRight = gkLeft + 14;
+  const gkReach = 24 + level * 4; // reach grows with level
+  const ballInGoalX = targetXPct * goalRect.width;
+  const gkDist = Math.abs(ballInGoalX - gkLeft);
+
+  // Is ball in goal vertically?
+  const inGoal = targetYPct >= 0 && targetYPct <= 1;
+
+  const saved = gkDist < gkReach && inGoal;
+
+  setTimeout(() => {
+    ball.style.display = 'none';
+    ball.style.transform = '';
+    goalkeeper.style.transition = 'left 0.25s cubic-bezier(0.34,1.56,0.64,1)';
+    shooting = false;
+    swipeHint.style.opacity = '1';
+
+    if (saved) {
+      showSaved();
+      registerMiss();
+    } else {
+      showGoal();
+    }
+  }, 100);
+}
+
+// ── GOAL ──
+function showGoal() {
+  const pts = 10 * level;
+  addScore(pts);
+  checkLevel();
+
+  const fl = document.getElementById('goal-flash');
+  document.getElementById('goal-text').textContent = 'GOAL!';
+  document.getElementById('goal-sub').textContent = '+' + pts + ' Points';
+  fl.style.display = 'flex';
+  spawnParticles(window.innerWidth/2, window.innerHeight/2, '#f5c842');
+  setTimeout(() => { fl.style.display = 'none'; }, 900);
+}
+
+// ── SAVED ──
+function showSaved() {
+  savedText.style.animation = 'none';
+  savedText.offsetWidth; // reflow
+  savedText.style.animation = 'savedAnim 0.8s ease both';
+  savedText.style.opacity = '1';
+  setTimeout(() => { savedText.style.opacity = '0'; }, 800);
+}
+
+// ── MISS ──
+function registerMiss() {
+  misses++;
+  updateMissDots();
+  const mf = document.getElementById('miss-flash');
+  mf.style.display = 'flex';
+  setTimeout(() => { mf.style.display = 'none'; }, 600);
+  if (misses >= MAX_MISSES) {
+    setTimeout(endGame, 300);
+  }
+}
+
+// ── PARTICLES ──
+function spawnParticles(cx, cy, color) {
+  const colors = [color, '#fff', '#27ae60', '#e74c3c'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (Math.PI * 2 * i) / 18;
+    const dist = 60 + Math.random() * 80;
+    p.style.cssText = `
+      left:${cx}px; top:${cy}px;
+      width:${6+Math.random()*8}px; height:${6+Math.random()*8}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      --tx:${Math.cos(angle)*dist}px; --ty:${Math.sin(angle)*dist}px;
+      animation-duration:${0.6+Math.random()*0.4}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+}
+
+// ── GAME START / END ──
+function startGame() {
+  score = 0;
+  misses = 0;
+  level = 1;
+  shooting = false;
+  gkDir = 1;
+  gkReactionTime = 500;
+  swipeHint.style.opacity = '1';
+  ball.style.display = 'none';
+
+  scoreDisplay.textContent = '0';
+  levelNum.textContent = '1';
+  updateMissDots();
+
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('game-over').style.display = 'none';
+
+  // Reset GK
+  const goalEl = document.getElementById('goal');
+  goalkeeper.style.transition = 'none';
+  goalkeeper.style.left = (goalEl.offsetWidth / 2) + 'px';
+
+  gameActive = true;
+  if (timerInterval) clearInterval(timerInterval);
+  startTimer();
+  startGKPatrol();
+}
+
+function endGame() {
+  gameActive = false;
+  clearInterval(timerInterval);
+  clearInterval(gkInterval);
+  shooting = false;
+  ball.style.display = 'none';
+
+  document.getElementById('final-score-display').textContent = score;
+  const go = document.getElementById('game-over');
+  go.style.display = 'flex';
+}
+
+// ── SAVED ANIM KEYFRAME (dynamic) ──
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes savedAnim {
+    0%{transform:translate(-50%,-50%) scale(0.5);opacity:0}
+    30%{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+    70%{transform:translate(-50%,-50%) scale(1);opacity:1}
+    100%{transform:translate(-50%,-50%) scale(0.8);opacity:0}
+  }
+  #saved-text { transform:translate(-50%,-50%); }
+`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
